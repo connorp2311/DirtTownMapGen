@@ -1,0 +1,57 @@
+[
+  {
+    "case": {
+      "seed": 1234
+    },
+    "fingerprint": "e9755203"
+  },
+  {
+    "case": {
+      "seed": 42
+    },
+    "fingerprint": "ad1b0a1f"
+  },
+  {
+    "case": {
+      "seed": 7,
+      "gorge": false,
+      "rivers": 4,
+      "season": "winter",
+      "m_compactor": true
+    },
+    "fingerprint": "a28b629b"
+  },
+  {
+    "case": {
+      "seed": 99,
+      "size": 512,
+      "edge": "E",
+      "tiers": 4,
+      "mesas": 3,
+      "craters": 2
+    },
+    "fingerprint": "152c7ba8"
+  },
+  {
+    "case": {
+      "seed": 5,
+      "size": 768,
+      "edge": "S",
+      "lake": false,
+      "iron": 4,
+      "quartz": 2,
+      "gravel": 2
+    },
+    "fingerprint": "5a5de8b1"
+  },
+  {
+    "case": {
+      "seed": 31337,
+      "edge": "W",
+      "swamps": 4,
+      "crusher": false,
+      "loadout": false
+    },
+    "fingerprint": "9c005dc2"
+  }
+]
