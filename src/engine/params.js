@@ -85,6 +85,7 @@ export const GROUPS = [
       { type: "range", id: "rav", label: "Ravines", min: 0, max: 40, value: 20, fmt: m },
       { type: "range", id: "rough", label: "Roughness", min: 0, max: 100, value: 50, fmt: pct },
       { type: "range", id: "ero", label: "Erosion", min: 0, max: 100, value: 50, fmt: pct },
+      { type: "check", id: "rockCliffs", label: "Stone cliffs (rock, not dirt)", value: true },
       { type: "range", id: "rockSlope", label: "Rock on slopes >", min: 35, max: 75, value: 55, fmt: v => v + "°" },
     ],
   },
@@ -192,6 +193,7 @@ export function toParams(v, spawn = null) {
     canyonRiver: !!v.canyonRiver,
     loadout: !!v.loadout,
     crusher: !!v.crusher,
+    rockCliffs: v.rockCliffs !== false,
     name:
       String(v.name)
         .trim()
