@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "gen": "node scripts/run.mjs",
+    "bake": "node scripts/bake.mjs",
     "format": "prettier --write src scripts",
     "test": "node --test test/",
     "golden": "UPDATE_GOLDEN=1 node --test test/golden.test.js"

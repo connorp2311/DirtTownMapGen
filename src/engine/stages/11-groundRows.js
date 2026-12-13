@@ -33,7 +33,6 @@ export function groundRows(ctx) {
     heightScale,
     insideMap,
     jagMask,
-    mapScale,
     n,
     rangeMask,
     rnd,
@@ -96,27 +95,6 @@ export function groundRows(ctx) {
     }
     return points;
   };
-
-  // Strokes that follow the contour across a face, one stroke per offset. The face is centred on (centreX, centreZ);
-  // (acrossX, acrossZ) points along the contour and (uphillX, uphillZ) uphill. Each stroke runs from -halfWidth to
-  // +halfWidth across the face, at its offset up or down the slope. No stage uses this at present.
-  const bandStrokes = (centreX, centreZ, acrossX, acrossZ, uphillX, uphillZ, halfWidth, offsets, noiseSeed) =>
-    offsets
-      .map((offset, strokeIndex) => {
-        const stroke = [];
-        for (let across = -halfWidth; across <= halfWidth; across += 1.5) {
-          // the strokes draw together towards the ends of the face, and each one wobbles a little
-          const taper = 1 - (Math.abs(across) / halfWidth) ** 3;
-          const wobble = 1.6 * fbm(centreX + across, centreZ + offset, 18, 2, noiseSeed + strokeIndex);
-          const uphill = offset * taper + wobble;
-          // strokes away from the middle line stop short of the ends, at a ragged distance
-          const raggedEnd = halfWidth * (0.6 + 0.3 * fbm(across, offset, 20, 1, noiseSeed));
-          if (Math.abs(offset) > 2 && Math.abs(across) > raggedEnd) continue;
-          stroke.push([centreX + acrossX * across + uphillX * uphill, centreZ + acrossZ * across + uphillZ * uphill]);
-        }
-        return stroke.filter(point => insideMap(point[0], point[1], 1));
-      })
-      .filter(stroke => stroke.length > 2);
 
   // Brush strokes covering the area where mask(x, z) is true. The map is cut into square cells `cellSize` metres
   // wide; along each line of cells, every unbroken run of masked cells at least `minCells` long becomes one
@@ -182,18 +160,6 @@ export function groundRows(ctx) {
     return `{ tool = "field_move", at = [${positions.join(", ")}], by = [${moves.join(", ")}], group = "landform" }`;
   };
 
-  // An erosion pass over the whole map, written switched off, for the owner to turn on in the editor.
-  // There are no noise rows: the game laid them over the field blind, damming channels and lifting water out of its
-  // basins.
-  const writeErosionRow = () => {
-    const radius = Math.ceil(S * 0.72); // from the map's centre, a little past its corners
-    const dropCount = Math.round(150000 * mapScale * mapScale);
-    addRow(
-      `{ tool = "erode", x = ${S / 2}, z = ${S / 2}, radius = ${radius}, hardness = 0.5, count = ${dropCount}, seed = 17, disabled = true }`,
-      "landform/erosion",
-    );
-  };
-
   // The spawn yard: a grid of points around the start, levelled to the ground height at the start and then gravelled.
   const [yardX, yardZ] = START;
   const yardWidth = p.yard;
@@ -219,7 +185,6 @@ export function groundRows(ctx) {
   writeSiteSettings();
   addRow(fieldRow());
   const fieldRowAt = rows.length - 1; // where the field row sits in the list, for a stage that adds rows right after it
-  if (p.erode) writeErosionRow();
   writeSpawnYard();
 
   // ---- Bare rock ----

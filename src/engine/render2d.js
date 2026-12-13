@@ -183,6 +183,16 @@ export function render(g, canvas, opts = {}) {
     ctx.arc(LO.feeder[0] * sc, LO.feeder[1] * sc, 6, 0, 2 * Math.PI);
     ctx.fill();
     ctx.stroke();
+    // the tipping platform and its ramp
+    ctx.fillStyle = "rgba(205,195,170,.9)";
+    ctx.lineWidth = 1;
+    for (const outline of LO.platform.outlines) {
+      ctx.beginPath();
+      outline.forEach(([x, z], k) => (k ? ctx.lineTo(x * sc, z * sc) : ctx.moveTo(x * sc, z * sc)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
   }
   // yard
   const [SX, SZ] = g.START;

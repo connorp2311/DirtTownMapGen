@@ -42,6 +42,13 @@ const TRUCK_SPOTS = [
   [2.6, 6],
   [-2.6, 6],
 ];
+// The tipping platform: a raised gravel block beside the feeder, with a ramp up to it from further in. A truck cannot
+// tip into the feeder from the ground, so it drives up the ramp, across the platform and tips over the edge.
+// Each is [centre across, centre inward, size across, size inward]; the ramp rises towards the map edge.
+const PLATFORM = [47.16, 74.59, 18, 16.75];
+const PLATFORM_RAMP = [48.26, 92.96, 10, 20];
+const PLATFORM_HEIGHT = 2.5; // metres above the pad
+const PLATFORM_GROUND = [47.5, 84]; // the middle of the ground levelled under the platform and its ramp
 const APPROACH_LENGTH = 50; // metres of straight road from the map edge to the loop
 const MAX_APPROACH_GRADE = 0.08; // the road in climbs or drops at most 8 %
 
@@ -64,6 +71,8 @@ const HEIGHT_COST = 0.3; // per metre above that
 // How the ground is flattened: full weight inside the inner distance, fading to nothing over the fade distance.
 const PAD_FLAT_RADIUS = 52;
 const PAD_FADE = 18;
+const PLATFORM_FLAT_RADIUS = 40;
+const PLATFORM_FADE = 14;
 const ROAD_FLAT_HALF_WIDTH = 18;
 const ROAD_FADE = 10;
 
@@ -96,13 +105,16 @@ export function sellPoint(ctx) {
     const pad = frame.w(...PAD_CENTRE);
     const distFromStart = hypot(pad[0] - START[0], pad[1] - START[1]);
     if (distFromStart < p.yard * 0.5 + SPACE_FROM_YARD) return null;
+    // the tipping platform stands off to one side of the pad: it must keep clear of the yard too
+    const platformGround = frame.w(...PLATFORM_GROUND);
+    if (hypot(platformGround[0] - START[0], platformGround[1] - START[1]) < p.yard * 0.5 + SPACE_FROM_YARD) return null;
 
     // sample the ground over the footprint of the pad and the road
     let heightSum = 0;
     let heightSquaredSum = 0;
     let samples = 0;
     let badGround = 0;
-    for (let a = -20; a <= 40; a += 10)
+    for (let a = -20; a <= 60; a += 10)
       for (let b = 2; b <= 96; b += 8) {
         const [x, z] = frame.w(a, b);
         const h = heightAt(x, z);
@@ -144,7 +156,11 @@ export function sellPoint(ctx) {
       for (let j = 0; j < n; j++) {
         const [a, b] = frame.loc(xs[j], xs[i]);
         const id = i * n + j;
-        const padWeight = sstep((PAD_FLAT_RADIUS - hypot(a - PAD_CENTRE[0], b - PAD_CENTRE[1])) / PAD_FADE);
+        const aroundLoop = sstep((PAD_FLAT_RADIUS - hypot(a - PAD_CENTRE[0], b - PAD_CENTRE[1])) / PAD_FADE);
+        const underPlatform = sstep(
+          (PLATFORM_FLAT_RADIUS - hypot(a - PLATFORM_GROUND[0], b - PLATFORM_GROUND[1])) / PLATFORM_FADE,
+        );
+        const padWeight = Math.max(aroundLoop, underPlatform);
         const alongRoad = b < loadoutApproach + 8 && b > -12;
         const roadWeight = alongRoad ? sstep((ROAD_FLAT_HALF_WIDTH - Math.abs(a)) / ROAD_FADE) : 0;
         // where the road counts for more than the pad, aim for the ramp; elsewhere for the pad level
@@ -176,6 +192,23 @@ export function sellPoint(ctx) {
       road: LOOP_ROAD.map(point => frame.w(point[0], point[1])),
       feeder: frame.w(...FEEDER_SPOT),
       trucks: TRUCK_SPOTS.map(spot => frame.w(...spot)),
+      platform: {
+        at: frame.w(PLATFORM[0], PLATFORM[1]),
+        size: [PLATFORM[2], PLATFORM[3]],
+        rampAt: frame.w(PLATFORM_RAMP[0], PLATFORM_RAMP[1]),
+        rampSize: [PLATFORM_RAMP[2], PLATFORM_RAMP[3]],
+        height: PLATFORM_HEIGHT,
+        ground: frame.w(...PLATFORM_GROUND),
+        // the corners of the platform and of the ramp, for the preview
+        outlines: [PLATFORM, PLATFORM_RAMP].map(([a, b, sizeA, sizeB]) =>
+          [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ].map(([da, db]) => frame.w(a + (da * sizeA) / 2, b + (db * sizeB) / 2)),
+        ),
+      },
     };
   };
 
@@ -186,13 +219,15 @@ export function sellPoint(ctx) {
   }
   feats.loadout = loadout;
 
-  // Is (x, z) within `margin` metres of the sell point's pad or its road?
+  // Is (x, z) within `margin` metres of the sell point's pad, its tipping platform or its road?
   const nearLoadout = (x, z, margin) => {
     if (!loadout) return false;
     const [a, b] = loadout.loc(x, z);
     const nearPad = hypot(a - PAD_CENTRE[0], b - PAD_CENTRE[1]) < 45 + margin;
     const nearRoad = b < loadoutApproach + 10 + margin && b > -10 && Math.abs(a) < 14 + margin;
-    return nearPad || nearRoad;
+    const nearPlatform =
+      hypot(a - PLATFORM_GROUND[0], b - PLATFORM_GROUND[1]) < PLATFORM_FLAT_RADIUS - PLATFORM_FADE + margin;
+    return nearPad || nearPlatform || nearRoad;
   };
 
   Object.assign(ctx, { nearLoadout, loadout, loadoutApproach });

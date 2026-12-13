@@ -2,15 +2,36 @@
 import { atan2 } from "../dmath.js";
 import { f1, f2, f4 } from "../util.js";
 
-// Where the yard's machines park: [across, along] offsets from the yard centre, as fractions of the yard's width and
-// depth. The first machine takes the first slot, and so on.
-const YARD_SLOTS = [
-  [0, -0.25],
-  [0.3, -0.25],
-  [-0.3, -0.25],
-  [0.38, 0.2],
-  [-0.38, 0.2],
-];
+// Where everything stands in the spawn yard: [metres east of the yard's centre, metres south of it, yaw in degrees],
+// for a yard YARD_REFERENCE_WIDTH wide; the spots spread out with a bigger yard. The player starts just south of the
+// centre, facing north. The heavy machines line the east side facing in, the hooklift and its tippers the west side,
+// and the truck with the forward station stand by the player.
+const YARD_REFERENCE_WIDTH = 80;
+const YARD_REFERENCE_DEPTH = 56;
+const YARD_MIN_SCALE = 0.8; // in a small yard the spots close up no further than this, or the machines would touch
+const YARD_SPOTS = {
+  excavator: [22, -20.5, -50],
+  compactor: [27, -14, -90],
+  dozer: [27, -7.5, -90],
+  large_loader: [27, -0.9, -90],
+  hauler: [24, 4.5, -90],
+  forward_station: [-12, 2.7, -28],
+  truck: [-13.2, 11.5, 12],
+  dirtbike: [-17.2, 14, -24],
+  hooklift: [-34.6, 9, 98],
+  tippers: [
+    [-35, 3.6, 108],
+    [-35, -0.4, 108],
+    [-35, -4.4, 108],
+  ],
+  screener: [-30.8, -17.8, 85],
+  // side by side, as the game's own sites stack them
+  pipes: [
+    [31, -19, 180],
+    [34, -19, 180],
+    [37, -19, 180],
+  ],
+};
 
 // The sell point's flat pad, in the load-out's own frame (metres across, metres in from the map edge). It is sampled
 // every PAD_POINT_SPACING metres; its far end is PAD_FAR_END metres in.
@@ -20,6 +41,7 @@ const PAD_FAR_END = 98;
 const PAD_POINT_SPACING = 6;
 const APPROACH_POINT_SPACING = 2; // m between the flatten points along the approach
 const PAD_GRASS_RADIUS = 40; // m of grass round the pad
+const PLATFORM_GROUND_REACH = 24; // m round the platform and its ramp that are flattened to the pad's level
 
 const LOADOUT_ROAD_ID = "edit:0";
 const SELL_POINT_GROUP = "sell point"; // the row group of every sell point row
@@ -51,15 +73,42 @@ export function machineAndJobRows(ctx) {
     yardZ,
   } = ctx;
 
-  // Park each of the player's machines in its slot in the yard.
+  // A spot from YARD_SPOTS as a place on the map: "x = ..., z = ..., yaw_deg = ...".
+  const yardScaleX = Math.max(YARD_MIN_SCALE, yardWidth / YARD_REFERENCE_WIDTH);
+  const yardScaleZ = Math.max(YARD_MIN_SCALE, yardDepth / YARD_REFERENCE_DEPTH);
+  const yardSpot = ([east, south, yaw]) => ({ x: yardX + east * yardScaleX, z: yardZ + south * yardScaleZ, yaw });
+  const placed = spot => `x = ${f1(spot.x)}, z = ${f1(spot.z)}, yaw_deg = ${spot.yaw}`;
+
+  // Park the player's machines and lay out their attachments in the yard. A machine the player drives takes a machine
+  // row. An attachment takes an attachment row; the tippers and the screener also take a spawn row, as the game's own
+  // sites give them. The dozer and the large loader always come with a site and are written into its own sections of
+  // the file, so only their places are kept here.
   function addYardMachines() {
-    p.machines.forEach((machineName, i) => {
-      const [across, along] = YARD_SLOTS[i];
-      addRow(
-        `{ tool = "machine", name = "${machineName}", x = ${f1(yardX + across * yardWidth)}, z = ${f1(yardZ + along * yardDepth)}, yaw_deg = 0 }`,
-        "machines",
-      );
-    });
+    const wanted = name => p.machines.includes(name);
+    const machineRow = name =>
+      addRow(`{ tool = "machine", name = "${name}", ${placed(yardSpot(YARD_SPOTS[name]))} }`, "machines");
+    const attachmentRow = (name, spot) =>
+      addRow(`{ tool = "attachment", name = "${name}", ${placed(spot)} }`, "machines");
+    // the game names the second machine of a kind name_2, the third name_3
+    const spawnRow = (name, number, spot) =>
+      addRow(`{ tool = "spawn", machine = "${number ? `${name}_${number + 1}` : name}", ${placed(spot)} }`, "machines");
+
+    for (const name of ["excavator", "hauler", "truck", "dirtbike", "compactor"]) if (wanted(name)) machineRow(name);
+    if (wanted("hooklift")) {
+      machineRow("hooklift");
+      YARD_SPOTS.tippers.map(yardSpot).forEach((spot, i) => {
+        attachmentRow("tipper", spot);
+        spawnRow("tipper", i, spot);
+      });
+    }
+    if (wanted("forward_station")) attachmentRow("forward_station", yardSpot(YARD_SPOTS.forward_station));
+    if (wanted("pipes")) YARD_SPOTS.pipes.map(yardSpot).forEach(spot => attachmentRow("pipe", spot));
+    if (wanted("screener")) {
+      const spot = yardSpot(YARD_SPOTS.screener);
+      attachmentRow("screener", spot);
+      spawnRow("screener", 0, spot);
+    }
+    feats.yard = { dozer: yardSpot(YARD_SPOTS.dozer), largeLoader: yardSpot(YARD_SPOTS.large_loader) };
   }
 
   // Flatten the pad the feeder and the loop road stand on, to the pad's level.
@@ -150,13 +199,48 @@ export function machineAndJobRows(ctx) {
     });
   }
 
+  // Flatten the ground the tipping platform and its ramp stand on, to the pad's level.
+  function addPlatformFlatten() {
+    const [centreX, centreZ] = loadout.platform.ground;
+    const groundPoints = [];
+    for (let dx = -PLATFORM_GROUND_REACH; dx <= PLATFORM_GROUND_REACH; dx += PAD_POINT_SPACING)
+      for (let dz = -PLATFORM_GROUND_REACH; dz <= PLATFORM_GROUND_REACH; dz += PAD_POINT_SPACING)
+        groundPoints.push([centreX + dx, centreZ + dz]);
+    const pointsOnMap = groundPoints.filter(point => insideMap(point[0], point[1], 1));
+    addRow(
+      `{ tool = "flatten", x = ${f1(centreX)}, z = ${f1(centreZ)}, radius = 8, hardness = 0.6, height = ${f2(BASE + loadout.padLevel)}, weight = 1, points = ${pathPoints(
+        pointsOnMap,
+        1,
+      )} }`,
+      SELL_POINT_GROUP,
+    );
+  }
+
+  // Build the tipping platform beside the feeder: a firm gravel block, and a ramp up to it that rises towards the map
+  // edge. Both are turned with the load-out; a load-out on the south edge needs no turn.
+  function addTippingPlatform() {
+    const { at, size, rampAt, rampSize, height } = loadout.platform;
+    const yaw = yawDegrees([-loadout.D[0], -loadout.D[1]]);
+    const turned = yaw === 0 ? "" : `yaw_deg = ${yaw}, `;
+    addRow(
+      `{ tool = "block", material = "gravel", at = [${f2(at[0])}, ${f2(at[1])}], sx = ${size[0]}, sz = ${size[1]}, ${turned}height = ${height}, firm = true, layer = "top" }`,
+      SELL_POINT_GROUP,
+    );
+    addRow(
+      `{ tool = "ramp", material = "gravel", at = [${f2(rampAt[0])}, ${f2(rampAt[1])}], sx = ${rampSize[0]}, sz = ${rampSize[1]}, ${turned}height = ${height}, firm = true, layer = "top" }`,
+      SELL_POINT_GROUP,
+    );
+  }
+
   // The sell point's rows, laid out as Valley lays its load-out, and its label on the preview.
   function addSellPoint() {
     addPadFlatten();
+    addPlatformFlatten();
     addApproachRamp();
     addPadGrass();
     addLoadoutRoad();
     addFeederAndTrucks();
+    addTippingPlatform();
     feats.labels.push({
       text: "Sell point",
       x: loadout.pad[0],
@@ -270,8 +354,9 @@ export function machineAndJobRows(ctx) {
     missionNumber++;
   }
 
-  addYardMachines();
+  // the sell point first: its two hooklifts take the names hooklift and hooklift_2, the yard's comes after them
   if (loadout) addSellPoint();
+  addYardMachines();
 
   feats.jobs = [];
   addOreJob();

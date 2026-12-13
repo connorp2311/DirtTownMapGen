@@ -2,11 +2,16 @@ import { useCallback, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar.jsx";
 import MapView from "./components/MapView.jsx";
 import View3D from "./components/View3D.jsx";
+import BakeView from "./components/BakeView.jsx";
+import ToolTabs from "./components/ToolTabs.jsx";
 import { Stats, Checks } from "./components/Stats.jsx";
 import { useSite } from "./useSite.js";
 import { defaultValues, PRESETS, surprise } from "./engine/params.js";
 import { glDraw } from "./engine/view3d.js";
 import { LEGEND } from "./engine/render2d.js";
+
+const DEFAULTS = defaultValues();
+const PRESET_SETTINGS = PRESETS.normal; // the settings a difficulty preset sets
 
 function download(blob, name) {
   const a = document.createElement("a");
@@ -16,7 +21,27 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+// The page holds two tools, picked by the tabs at the top of the sidebar: the site generator, and the water baker for
+// a site that already exists. The generator stays mounted (hidden) while the baker is open, so its settings are still
+// there on the way back. The address keeps the choice (#bake), so a reload or a link opens the same tool.
 export default function App() {
+  const [tool, setTool] = useState(() => (location.hash === "#bake" ? "bake" : "generate"));
+  const pick = next => {
+    setTool(next);
+    history.replaceState(null, "", next === "bake" ? "#bake" : location.pathname + location.search);
+  };
+  const tabs = <ToolTabs tool={tool} onTool={pick} />;
+  return (
+    <>
+      <div style={{ display: tool === "bake" ? "none" : "contents" }}>
+        <Generator tabs={tabs} />
+      </div>
+      {tool === "bake" && <BakeView tabs={tabs} />}
+    </>
+  );
+}
+
+function Generator({ tabs }) {
   const [values, setValues] = useState(defaultValues);
   const [spawn, setSpawn] = useState(null); // [x, z] in metres, or null for automatic
   const [view3d, setView3d] = useState(false);
@@ -30,9 +55,20 @@ export default function App() {
   const onChange = useCallback((id, v) => {
     if (id === "seed" || id === "size" || id === "edge") setSpawn(null); // a new layout: the spawn goes back to automatic
     setValues(old => {
-      if (id === "preset") return PRESETS[v] ? { ...old, ...PRESETS[v], preset: v } : { ...old, preset: v };
+      if (id === "preset") return { ...old, ...PRESETS[v], preset: v };
       const next = { ...old, [id]: v };
-      if (typeof old[id] === "number" && id !== "seed" && id !== "size") next.preset = ""; // a slider moved: the settings are custom now
+      if (id in PRESET_SETTINGS) next.preset = ""; // one of a preset's own settings moved: the settings are custom now
+      return next;
+    });
+  }, []);
+
+  // put the named settings back to their defaults
+  const onReset = useCallback(ids => {
+    if (ids.includes("size") || ids.includes("edge")) setSpawn(null);
+    setValues(old => {
+      const next = { ...old };
+      for (const id of ids) next[id] = DEFAULTS[id];
+      if (ids.some(id => id in PRESET_SETTINGS)) next.preset = "";
       return next;
     });
   }, []);
@@ -54,8 +90,10 @@ export default function App() {
   return (
     <>
       <Sidebar
+        tabs={tabs}
         values={values}
         onChange={onChange}
+        onReset={onReset}
         onReroll={() => {
           setSpawn(null);
           setValues(v => ({ ...v, seed: Math.floor(Math.random() * 1e6) }));

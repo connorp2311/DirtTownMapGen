@@ -24,6 +24,27 @@ takes `[x, z]` in metres.
 The same settings give the same site in Node and in any browser: the generator uses its own maths (`dmath.js`), so a
 site installed from the command line matches the preview exactly.
 
+## Bake water into a site
+
+A site from the generator starts dry and fills from its springs. Baking gives it a `.water` file, as the game's own
+Valley has, so it loads with its rivers and ponds already full. The water is the game's own: a site with a `settle`
+row runs its water while it loads for play, and the game keeps the result in its `settle/` folder. The baker turns
+that file into the bake.
+
+1. Give the site a `settle` row (the generator writes one) and load it once in the game for play.
+2. Open the **Water baker** tab in the app, pick the site's `.toml` and the newest file in the game's `settle/` folder,
+   and download the two files. It shows the water before and after, and what changes in the `.toml`.
+3. Put both files in the game's `sites/<name>/` folder.
+
+Or headless (a folder for the settle file takes the newest in it):
+
+```bash
+npm run bake -- path/to/site.toml path/to/game/settle outDir newname
+```
+
+The site's `water_level` and `settle` rows are dropped, a `water_bake` row is added, and so is Valley's baked `swamp`
+row, which grows sedge and scrub along the baked water. Both file formats are in `docs/water-bake-format.md`.
+
 ## Tests
 
 ```bash

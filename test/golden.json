@@ -3,13 +3,13 @@
     "case": {
       "seed": 1234
     },
-    "fingerprint": "e9755203"
+    "fingerprint": "28ecba5f"
   },
   {
     "case": {
       "seed": 42
     },
-    "fingerprint": "ad1b0a1f"
+    "fingerprint": "286341bb"
   },
   {
     "case": {
@@ -19,7 +19,7 @@
       "season": "winter",
       "m_compactor": true
     },
-    "fingerprint": "a28b629b"
+    "fingerprint": "90704985"
   },
   {
     "case": {
@@ -30,7 +30,7 @@
       "mesas": 3,
       "craters": 2
     },
-    "fingerprint": "152c7ba8"
+    "fingerprint": "41f705d1"
   },
   {
     "case": {
@@ -42,7 +42,7 @@
       "quartz": 2,
       "gravel": 2
     },
-    "fingerprint": "5a5de8b1"
+    "fingerprint": "efdfcce5"
   },
   {
     "case": {
@@ -52,6 +52,6 @@
       "crusher": false,
       "loadout": false
     },
-    "fingerprint": "9c005dc2"
+    "fingerprint": "017eacfe"
   }
 ]

@@ -3,26 +3,6 @@
 // (sedge = "none" did: "fatal: unknown vegetation 'none'").
 export const VEGETATION = ["grass", "hay", "heath", "ditch", "scrub", "lawn", "flowers"];
 export const TREES = ["pine", "birch", "oak"];
-export const GAME_MATERIALS = [
-  "sand",
-  "gravel",
-  "clay",
-  "asphalt",
-  "ice",
-  "snow",
-  "rock",
-  "roadmix",
-  "concrete",
-  "duff",
-  "topsoil",
-  "moraine",
-  "dirt",
-  "quartz",
-  "quartz_gravel",
-  "rusty_ore",
-  "blue_ore_2",
-  "rusty_ore_2",
-];
 export const MACHINES = [
   "bale_trailer",
   "bandvagn",
@@ -51,9 +31,10 @@ export const MACHINES = [
   "truck",
   "wheeled_crusher",
 ];
-// row tools the generator may write: all of them appear in the game's own sites
+// row tools the generator may write: all of them appear in the game's own sites, but "ramp", which the editor writes
 export const TOOLS = [
   "attachment",
+  "block",
   "field_move",
   "flatten",
   "forest_floor",
@@ -63,6 +44,7 @@ export const TOOLS = [
   "noise",
   "paint",
   "profile",
+  "ramp",
   "road",
   "road_set",
   "road_wear_set",
