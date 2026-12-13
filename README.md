@@ -33,8 +33,8 @@ SEEDS=150 node --test test/rules.test.js   # the rules over more seeds
 ```
 
 - `golden`: pins the output of six varied settings, so a refactor cannot change a site by accident.
-- `rules`: the rules these sites keep (resources far from the spawn, no rocks, sedge only in deeper water, no stray
-  standing water, within the game's limits), over many seeds; a failure names the seed.
+- `rules`: the rules these sites keep (resources far from the spawn, no rocks, stone cliffs, sedge only in deeper
+  water, no stray standing water, within the game's limits), over many seeds; a failure names the seed.
 - `validate`: the row validator catches the rows that have broken the game before (`sedge = "none"`, baked swamps…).
 - `determinism`: no engine-specific `Math` functions, no random draws inside a sort.
 - `streams`: adding one feature leaves the others where they were.

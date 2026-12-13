@@ -64,3 +64,14 @@ each("the site fits the game", (g, at) => {
   assert.ok(g.S <= 1024, at);
   assert.ok(g.stats.bodies < 50000, `${at}: ${g.stats.bodies} bodies`);
 });
+
+each("steep cliffs are stone: every wall has a rock body, and no rock is painted over a resource", (g, at) => {
+  const rows = rowsOf(g);
+  for (const r of rows.filter(r => r.tool === "profile" && r.kind === "cliff"))
+    // the quarry face behind the crusher is bare rock by its rock_cover
+    assert.ok(r.rock_material || r.rock_cover, `${at}: cliff "${r.group}" has no rock body, so its face is dirt`);
+  for (const r of rows.filter(r => r.tool === "paint" && r.material === "rock"))
+    for (const [x, z] of r.points)
+      for (const d of g.feats.deposits)
+        assert.ok(Math.hypot(x - d.x, z - d.z) > (d.r || 0), `${at}: rock painted over ${d.name}`);
+});
